@@ -358,12 +358,12 @@ class AuthController extends Controller
             'password' => $request->password,
         ];
 
-        if (Auth::attempt($credentials)) {
-            $user = Auth::user();
-            
+        // Token login for the app: checks the password without starting a web session
+        $user = \App\Models\User::where('username', $credentials['username'])->first();
+
+        if ($user && \Illuminate\Support\Facades\Hash::check($credentials['password'], $user->password)) {
             // Check if user can login (approved and not suspended)
             if (!$user->canLogin()) {
-                Auth::logout();
                 
                 if (!$user->isApproved()) {
                     return response()->json([
@@ -383,7 +383,8 @@ class AuthController extends Controller
                 }
             }
             
-            $token = $user->createToken('api-token')->plainTextToken;
+            // Parent login in the app: may read and control the family's phones
+            $token = $user->createToken('parent-app', ['parent'])->plainTextToken;
             
             return response()->json([
                 'success' => true,
@@ -394,6 +395,7 @@ class AuthController extends Controller
                     'name' => $user->name,
                     'email' => $user->email,
                     'license_key' => $user->license_key,
+                    'is_admin' => $user->isAdmin(),
                 ]
             ]);
         }

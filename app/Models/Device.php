@@ -12,6 +12,7 @@ class Device extends Model
     protected $fillable = [
         'user_id',
         'device_id',
+        'hardware_id',
         'name',
         'avatar_type',
         'avatar_value',
@@ -20,6 +21,7 @@ class Device extends Model
         'registered_at',
         'last_seen',
         'is_active',
+        'locked_at',
     ];
 
     protected $casts = [
@@ -27,7 +29,13 @@ class Device extends Model
         'last_seen' => 'datetime',
         'verification_code_expires_at' => 'datetime',
         'is_active' => 'boolean',
+        'locked_at' => 'datetime',
     ];
+
+    public function commands()
+    {
+        return $this->hasMany(DeviceCommand::class);
+    }
 
     public function locationPings()
     {
@@ -40,6 +48,14 @@ class Device extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+    
+    /**
+     * Limit a query to devices the user may see: admins see all, others only their own.
+     */
+    public function scopeVisibleTo($query, User $user)
+    {
+        return $user->isAdmin() ? $query : $query->where('user_id', $user->id);
     }
     
     /**
@@ -72,11 +88,12 @@ class Device extends Model
      */
     public function generateVerificationCode()
     {
-        $characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+        // Upper case, as the app types it, without look-alikes (0/O, 1/I/L)
+        $characters = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
         $code = '';
         
         for ($i = 0; $i < 8; $i++) {
-            $code .= $characters[rand(0, strlen($characters) - 1)];
+            $code .= $characters[random_int(0, strlen($characters) - 1)];
         }
         
         $this->verification_code = $code;

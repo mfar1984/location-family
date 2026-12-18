@@ -26,6 +26,7 @@ class User extends Authenticatable
         'phone_number',
         'password',
         'license_key',
+        'app_password',
         'avatar_type',
         'avatar_value',
         'is_admin',
@@ -45,6 +46,7 @@ class User extends Authenticatable
      */
     protected $hidden = [
         'password',
+        'app_password',
         'remember_token',
     ];
 
@@ -61,6 +63,7 @@ class User extends Authenticatable
             'suspended_at' => 'datetime',
             'approved_at' => 'datetime',
             'password' => 'hashed',
+            'app_password' => 'hashed',
             'is_admin' => 'boolean',
             'suspended' => 'boolean',
             'approved' => 'boolean',
@@ -75,6 +78,18 @@ class User extends Authenticatable
         return $this->hasMany(Device::class);
     }
     
+    public function hasAppPassword(): bool
+    {
+        return !empty($this->app_password);
+    }
+
+    public function checkAppPassword(?string $password): bool
+    {
+        return $this->hasAppPassword()
+            && $password !== null
+            && \Illuminate\Support\Facades\Hash::check($password, $this->app_password);
+    }
+
     /**
      * Check if user is admin
      * 

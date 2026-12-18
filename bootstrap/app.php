@@ -15,6 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'admin' => \App\Http\Middleware\AdminMiddleware::class,
             'check.user.status' => \App\Http\Middleware\CheckUserStatus::class,
+            'parent.token' => \App\Http\Middleware\ParentAppToken::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
@@ -63,6 +64,32 @@ return Application::configure(basePath: dirname(__DIR__))
                     'code' => 'RESOURCE_NOT_FOUND',
                     'timestamp' => now()->timestamp * 1000,
                 ], 404);
+            }
+        });
+
+        // Not logged in
+        $exceptions->render(function (\Illuminate\Auth\AuthenticationException $e, $request) {
+            if ($request->is('api/*')) {
+                return response()->json([
+                    'error' => true,
+                    'message' => 'Unauthorized',
+                    'code' => 'UNAUTHORIZED',
+                    'timestamp' => now()->timestamp * 1000,
+                ], 401);
+            }
+        });
+
+        // Keep the real status of HTTP errors (404, 419, 429...) instead of a generic 500
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e, $request) {
+            if ($request->is('api/*')) {
+                $status = $e->getStatusCode();
+
+                return response()->json([
+                    'error' => true,
+                    'message' => \Symfony\Component\HttpFoundation\Response::$statusTexts[$status] ?? 'Request failed',
+                    'code' => 'HTTP_' . $status,
+                    'timestamp' => now()->timestamp * 1000,
+                ], $status, $e->getHeaders());
             }
         });
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Device;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class DeviceController extends Controller
 {
@@ -79,13 +80,14 @@ class DeviceController extends Controller
     }
 
     /**
-     * List all registered devices
+     * List the registered devices the user may see
      * 
      * @return \Illuminate\Http\JsonResponse
      */
-    public function index()
+    public function index(Request $request)
     {
-        $devices = Device::where('is_active', true)
+        $devices = Device::visibleTo($request->user())
+            ->where('is_active', true)
             ->orderBy('registered_at', 'desc')
             ->get(['id', 'device_id', 'name', 'registered_at', 'last_seen', 'is_active']);
 
@@ -100,10 +102,9 @@ class DeviceController extends Controller
      * @param string $deviceId
      * @return \Illuminate\Http\JsonResponse
      */
-    public function triggerUpdate($deviceId)
+    public function triggerUpdate(Request $request, $deviceId)
     {
-        // Find the device by device_id
-        $device = Device::where('device_id', $deviceId)->first();
+        $device = Device::visibleTo($request->user())->where('device_id', $deviceId)->first();
 
         if (!$device) {
             return response()->json([
@@ -150,6 +151,12 @@ class DeviceController extends Controller
             ], 404);
         }
 
+        // Lock, unlock and alarm requests, plus whether the phone should be locked now
+        $extra = [
+            'commands' => DeviceCommandController::collectFor($device),
+            'locked' => $device->locked_at !== null,
+        ];
+
         // Check for pending update request in cache
         $cacheKey = "manual_update:{$deviceId}";
         $updateRequest = \Cache::get($cacheKey);
@@ -161,12 +168,52 @@ class DeviceController extends Controller
             return response()->json([
                 'updateRequested' => true,
                 'requestedAt' => $updateRequest['requested_at'],
-            ], 200);
+            ] + $extra, 200);
         }
 
         // No pending update request
         return response()->json([
             'updateRequested' => false,
+        ] + $extra, 200);
+    }
+
+    /**
+     * Check an uninstall verification code entered on the device.
+     *
+     * POST /api/devices/{deviceId}/verify-code
+     *
+     * Public because the app has no login; the route is rate limited. An
+     * unknown device gets the same answer as a wrong code.
+     */
+    public function verifyCode(Request $request, $deviceId)
+    {
+        $request->validate([
+            'verification_code' => 'required|string|size:8',
+        ]);
+
+        $device = Device::where('device_id', $deviceId)->first();
+
+        if (!$device
+            || !$device->verification_code
+            || !hash_equals($device->verification_code, $request->verification_code)) {
+            return response()->json([
+                'error' => true,
+                'message' => 'Invalid verification code',
+                'code' => 'INVALID_CODE',
+            ], 400);
+        }
+
+        if (!$device->isVerificationCodeValid($request->verification_code)) {
+            return response()->json([
+                'error' => true,
+                'message' => 'Verification code has expired',
+                'code' => 'CODE_EXPIRED',
+            ], 400);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Verification code accepted',
         ], 200);
     }
 
@@ -205,6 +252,8 @@ class DeviceController extends Controller
             'name' => 'required|string|min:1|max:255',
             'avatar_type' => 'nullable|in:icon,upload',
             'avatar_value' => 'nullable|string',
+            'hardware_id' => 'nullable|string|max:64',
+            'app_password' => 'nullable|string|max:100',
         ]);
 
         // Find user by license key
@@ -216,6 +265,39 @@ class DeviceController extends Controller
                 'message' => 'Invalid license key',
                 'code' => 'INVALID_LICENSE_KEY',
             ], 404);
+        }
+
+        // Every phone is set up with the password the family chose on the website
+        if (!$user->hasAppPassword()) {
+            return response()->json([
+                'error' => true,
+                'message' => 'Set an app password on the website first (Profile, Settings)',
+                'code' => 'APP_PASSWORD_NOT_SET',
+            ], 403);
+        }
+
+        if (!$user->checkAppPassword($request->app_password)) {
+            return response()->json([
+                'error' => true,
+                'message' => 'Wrong app password',
+                'code' => 'WRONG_APP_PASSWORD',
+            ], 403);
+        }
+
+        // Same phone registered before (app reinstalled): keep its record and history
+        $existing = $request->filled('hardware_id')
+            ? Device::where('user_id', $user->id)->where('hardware_id', $request->hardware_id)->first()
+            : null;
+
+        if ($existing) {
+            $existing->update([
+                'name' => $request->name,
+                'avatar_type' => $request->avatar_type ?? $existing->avatar_type,
+                'avatar_value' => $request->avatar_value ?? $existing->avatar_value,
+                'is_active' => true,
+            ]);
+
+            return $this->registeredResponse($user, $existing);
         }
 
         // Check device limit (max 10 devices per user)
@@ -230,12 +312,13 @@ class DeviceController extends Controller
             ], 403);
         }
 
-        // Generate unique device_id
-        $deviceId = 'device-' . strtolower($request->name) . '-' . time() . rand(100, 999);
+        // Generate unique device_id. The name is slugged because the ID is used in URLs.
+        $slug = Str::slug($request->name) ?: 'user';
+        $deviceId = 'device-' . $slug . '-' . time() . rand(100, 999);
         
         // Check if device_id already exists (unlikely but possible)
         while (Device::where('device_id', $deviceId)->exists()) {
-            $deviceId = 'device-' . strtolower($request->name) . '-' . time() . rand(100, 999);
+            $deviceId = 'device-' . $slug . '-' . time() . rand(100, 999);
         }
 
         // Handle avatar
@@ -244,6 +327,7 @@ class DeviceController extends Controller
 
         $device = Device::create([
             'device_id' => $deviceId,
+            'hardware_id' => $request->hardware_id,
             'name' => $request->name,
             'user_id' => $user->id,
             'avatar_type' => $avatarType,
@@ -252,9 +336,19 @@ class DeviceController extends Controller
             'is_active' => true,
         ]);
 
+        return $this->registeredResponse($user, $device);
+    }
+
+    private function registeredResponse(\App\Models\User $user, Device $device)
+    {
+        // One token per device: a new registration replaces the old one
+        $user->tokens()->where('name', 'device-token-' . $device->device_id)->delete();
+        $token = $user->createToken('device-token-' . $device->device_id)->plainTextToken;
+
         return response()->json([
             'success' => true,
             'message' => 'Device registered successfully',
+            'token' => $token,
             'device' => [
                 'device_id' => $device->device_id,
                 'name' => $device->name,
@@ -265,7 +359,7 @@ class DeviceController extends Controller
             'user' => [
                 'name' => $user->name,
                 'license_key' => $user->license_key,
-                'devices_count' => $deviceCount + 1,
+                'devices_count' => $user->devices()->count(),
                 'devices_limit' => 10,
             ],
         ], 201);

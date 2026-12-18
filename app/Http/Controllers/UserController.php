@@ -160,6 +160,36 @@ class UserController extends Controller
             'email' => $user->email,
             'avatar_type' => $user->avatar_type,
             'avatar_value' => $user->avatar_value,
+            'has_app_password' => $user->hasAppPassword(),
+        ]);
+    }
+
+    /**
+     * Set the password needed to set up the app on a phone and to unlock it there.
+     *
+     * PUT /api/user/app-password  {current_password, app_password, app_password_confirmation}
+     */
+    public function updateAppPassword(Request $request)
+    {
+        $user = $request->user();
+
+        $request->validate([
+            'current_password' => 'required|string',
+            'app_password' => 'required|string|min:6|max:100|confirmed',
+        ]);
+
+        if (!Hash::check($request->current_password, $user->password)) {
+            return response()->json([
+                'error' => true,
+                'message' => 'Your account password is incorrect',
+            ], 400);
+        }
+
+        $user->update(['app_password' => $request->app_password]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'App password saved',
         ]);
     }
     

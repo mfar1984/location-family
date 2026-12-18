@@ -4,124 +4,72 @@ namespace App\Http\Controllers;
 
 use App\Models\Device;
 use App\Models\LocationPing;
+use App\Services\RouteHistory;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class LocationController extends Controller
 {
+    /** Last ping newer than this: the device is online. */
+    private const ONLINE_MINUTES = 2;
+
+    /** Last ping newer than this (but not online): late. Older: offline. */
+    private const LATE_MINUTES = 10;
+
+    private const HISTORY_MAX_DAYS = 7;
+
     /**
-     * Get all active device locations (last 5 minutes)
-     * 
+     * Last known location of every active device the user may see.
+     *
      * GET /api/locations
-     * 
-     * @return \Illuminate\Http\JsonResponse
+     *
+     * Devices stay in the list when they go offline. Devices that never sent
+     * a ping are returned separately in "withoutLocation".
      */
     public function index(Request $request)
     {
-        $tenMinutesAgo = now()->subMinutes(10);
-        $twoMinutesAgo = now()->subMinutes(2);
+        $user = $request->user();
 
-        // Get authenticated user (web auth for dashboard)
-        $user = null;
-        if (auth()->guard('web')->check()) {
-            $user = auth()->guard('web')->user();
-        } elseif (auth()->guard('sanctum')->check()) {
-            $user = auth()->guard('sanctum')->user();
-        }
-        
-        if (!$user) {
-            return response()->json([
-                'error' => true,
-                'message' => 'Unauthorized',
-                'code' => 'UNAUTHORIZED',
-            ], 401);
-        }
+        $devices = Device::visibleTo($user)
+            ->where('is_active', true)
+            ->with('user:id,name,username')
+            ->addSelect(['latest_ping_id' => LocationPing::select('id')
+                ->whereColumn('location_pings.device_id', 'devices.id')
+                ->orderByDesc('ping_timestamp')
+                ->orderByDesc('id')
+                ->limit(1),
+            ])
+            ->orderBy('name')
+            ->get();
 
-        // Build query for latest pings
-        $query = LocationPing::select('location_pings.*')
-            ->join(DB::raw('(SELECT device_id, MAX(ping_timestamp) as max_timestamp 
-                             FROM location_pings 
-                             WHERE received_at >= "' . $tenMinutesAgo->toDateTimeString() . '"
-                             GROUP BY device_id) as latest'), function($join) {
-                $join->on('location_pings.device_id', '=', 'latest.device_id')
-                     ->on('location_pings.ping_timestamp', '=', 'latest.max_timestamp');
-            })
-            ->with('device');
+        $pings = LocationPing::whereIn('id', $devices->pluck('latest_ping_id')->filter())
+            ->get()
+            ->keyBy('id');
 
-        // If user is admin, show all devices. Otherwise, filter by user_id
-        if (!$user->isAdmin()) {
-            $query->whereHas('device', function($q) use ($user) {
-                $q->where('user_id', $user->id);
-            });
-        }
-
-        $latestPings = $query->get();
-
-        // If no recent pings found, check if user has devices but no recent data
-        if ($latestPings->count() === 0) {
-            if ($user->isAdmin()) {
-                // Admin: check all devices
-                $userDeviceCount = Device::where('is_active', true)->count();
-            } else {
-                // Regular user: check only their devices
-                $userDeviceCount = Device::where('user_id', $user->id)
-                                       ->where('is_active', true)
-                                       ->count();
-            }
-            
-            if ($userDeviceCount > 0) {
-                // User has devices but no recent pings - return message
-                return response()->json([
-                    'locations' => [],
-                    'message' => 'No recent location data. Devices may be offline or need to send location updates.',
-                    'deviceCount' => $userDeviceCount,
-                ], 200);
-            }
-        }
-
-        $locations = $latestPings->map(function ($ping) use ($twoMinutesAgo) {
-            $isStale = $ping->received_at < $twoMinutesAgo;
-
-            return [
-                'deviceId' => $ping->device->device_id,
-                'name' => $ping->name,
-                'latitude' => (float) $ping->latitude,
-                'longitude' => (float) $ping->longitude,
-                'accuracy' => $ping->accuracy,
-                'batteryLevel' => $ping->battery_level,
-                'signalStrength' => $ping->signal_strength,
-                'microphoneStatus' => $ping->microphone_status,
-                'cameraStatus' => $ping->camera_status,
-                'recordingStatus' => $ping->recording_status,
-                'lastUpdate' => $ping->ping_timestamp,
-                'isStale' => $isStale,
-                'avatar' => $ping->device->avatar_data,
-                'ipAddress' => $ping->ip_address,
-                'deviceModel' => $ping->device_model,
-                'deviceBrand' => $ping->device_brand,
-                'osVersion' => $ping->os_version,
-                'appVersion' => $ping->app_version,
-                'serialNumber' => $ping->serial_number,
-                'phoneNumber' => $ping->phone_number,
-            ];
-        });
+        [$located, $unlocated] = $devices->partition(
+            fn (Device $device) => $pings->has($device->latest_ping_id)
+        );
 
         return response()->json([
-            'locations' => $locations,
+            'locations' => $located
+                ->map(fn (Device $device) => $this->formatLocation($device, $pings[$device->latest_ping_id], $user->isAdmin()))
+                ->values(),
+            'withoutLocation' => $unlocated
+                ->map(fn (Device $device) => $this->formatDevice($device, $user->isAdmin()) + ['status' => 'never'])
+                ->values(),
         ], 200);
     }
 
     /**
-     * Get specific device location
-     * 
+     * Last known location of one device.
+     *
      * GET /api/locations/{deviceId}
-     * 
-     * @param string $deviceId
-     * @return \Illuminate\Http\JsonResponse
      */
-    public function show($deviceId)
+    public function show(Request $request, $deviceId)
     {
-        $device = Device::where('device_id', $deviceId)->first();
+        $user = $request->user();
+
+        // A device owned by someone else looks the same as one that does not exist.
+        $device = Device::visibleTo($user)->where('device_id', $deviceId)->first();
 
         if (!$device) {
             return response()->json([
@@ -132,9 +80,9 @@ class LocationController extends Controller
             ], 404);
         }
 
-        // Get the latest ping for this device
         $latestPing = LocationPing::where('device_id', $device->id)
-            ->orderBy('ping_timestamp', 'desc')
+            ->orderByDesc('ping_timestamp')
+            ->orderByDesc('id')
             ->first();
 
         if (!$latestPing) {
@@ -146,34 +94,108 @@ class LocationController extends Controller
             ], 404);
         }
 
-        $twoMinutesAgo = now()->subMinutes(2);
-        $isStale = $latestPing->received_at < $twoMinutesAgo;
+        return response()->json([
+            'location' => $this->formatLocation($device, $latestPing, $user->isAdmin()),
+        ], 200);
+    }
 
-        $location = [
+    /**
+     * Stops and movements of one device in a time range.
+     *
+     * GET /api/locations/{deviceId}/history?from=<ms>&to=<ms>
+     *
+     * The browser sends the limits of the chosen day in its own time zone.
+     */
+    public function history(Request $request, RouteHistory $history, $deviceId)
+    {
+        $range = $request->validate([
+            'from' => 'required|integer|min:0',
+            'to' => 'required|integer|gt:from',
+        ]);
+
+        if ($range['to'] - $range['from'] > self::HISTORY_MAX_DAYS * 24 * 60 * 60 * 1000) {
+            return response()->json([
+                'error' => true,
+                'message' => 'Choose at most ' . self::HISTORY_MAX_DAYS . ' days',
+                'code' => 'RANGE_TOO_LONG',
+            ], 422);
+        }
+
+        $device = Device::visibleTo($request->user())->where('device_id', $deviceId)->first();
+
+        if (!$device) {
+            return response()->json([
+                'error' => true,
+                'message' => 'Device not found',
+                'code' => 'DEVICE_NOT_FOUND',
+            ], 404);
+        }
+
+        $points = LocationPing::where('device_id', $device->id)
+            ->whereBetween('ping_timestamp', [$range['from'], $range['to']])
+            ->orderBy('ping_timestamp')
+            ->toBase()
+            ->get(['latitude', 'longitude', 'accuracy', 'ping_timestamp'])
+            ->map(fn ($ping) => [
+                'lat' => (float) $ping->latitude,
+                'lng' => (float) $ping->longitude,
+                't' => (int) $ping->ping_timestamp,
+                'accuracy' => $ping->accuracy === null ? null : (float) $ping->accuracy,
+            ])
+            ->all();
+
+        return response()->json($history->build($points));
+    }
+
+    private function formatDevice(Device $device, bool $includeOwner): array
+    {
+        $data = [
             'deviceId' => $device->device_id,
-            'name' => $latestPing->name,
-            'latitude' => (float) $latestPing->latitude,
-            'longitude' => (float) $latestPing->longitude,
-            'accuracy' => $latestPing->accuracy,
-            'batteryLevel' => $latestPing->battery_level,
-            'signalStrength' => $latestPing->signal_strength,
-            'microphoneStatus' => $latestPing->microphone_status,
-            'cameraStatus' => $latestPing->camera_status,
-            'recordingStatus' => $latestPing->recording_status,
-            'lastUpdate' => $latestPing->ping_timestamp,
-            'isStale' => $isStale,
+            'name' => $device->name,
             'avatar' => $device->avatar_data,
-            'ipAddress' => $latestPing->ip_address,
-            'deviceModel' => $latestPing->device_model,
-            'deviceBrand' => $latestPing->device_brand,
-            'osVersion' => $latestPing->os_version,
-            'appVersion' => $latestPing->app_version,
-            'serialNumber' => $latestPing->serial_number,
-            'phoneNumber' => $latestPing->phone_number,
+            'locked' => $device->locked_at !== null,
         ];
 
-        return response()->json([
-            'location' => $location,
-        ], 200);
+        if ($includeOwner) {
+            $data['owner'] = $device->user?->name ?: $device->user?->username;
+        }
+
+        return $data;
+    }
+
+    private function formatLocation(Device $device, LocationPing $ping, bool $includeOwner): array
+    {
+        $status = $this->statusFor($ping);
+
+        return $this->formatDevice($device, $includeOwner) + [
+            'latitude' => (float) $ping->latitude,
+            'longitude' => (float) $ping->longitude,
+            'accuracy' => $ping->accuracy,
+            'batteryLevel' => $ping->battery_level,
+            'signalStrength' => $ping->signal_strength,
+            'microphoneStatus' => $ping->microphone_status,
+            'cameraStatus' => $ping->camera_status,
+            'recordingStatus' => $ping->recording_status,
+            'lastUpdate' => $ping->ping_timestamp,
+            'lastSeen' => $ping->received_at->getTimestampMs(),
+            'status' => $status,
+            'isStale' => $status !== 'online',
+            'ipAddress' => $ping->ip_address,
+            'deviceModel' => $ping->device_model,
+            'deviceBrand' => $ping->device_brand,
+            'osVersion' => $ping->os_version,
+            'appVersion' => $ping->app_version,
+            'serialNumber' => $ping->serial_number,
+            'phoneNumber' => $ping->phone_number,
+        ];
+    }
+
+    private function statusFor(LocationPing $ping): string
+    {
+        if ($ping->received_at >= now()->subMinutes(self::ONLINE_MINUTES)) {
+            return 'online';
+        }
+
+        return $ping->received_at >= now()->subMinutes(self::LATE_MINUTES) ? 'late' : 'offline';
     }
 }

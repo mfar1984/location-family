@@ -1,0 +1,205 @@
+/* Device list beside the map. On phones it sits below the map. */
+:root { --device-panel-width: 320px; }
+
+#map {
+    margin-left: var(--device-panel-width);
+    width: calc(100vw - var(--device-panel-width)) !important;
+}
+
+#device-panel {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: var(--device-panel-width);
+    background: #fff;
+    border-right: 1px solid #e1e5e9;
+    display: flex;
+    flex-direction: column;
+    z-index: 500;
+}
+
+.device-panel-head { padding: 18px 16px 12px; border-bottom: 1px solid #e1e5e9; }
+.device-panel-head h1 { font-size: 16px; font-weight: 600; color: #2d3748; }
+
+.device-search {
+    width: 100%;
+    margin-top: 12px;
+    padding: 9px 12px;
+    border: 1px solid #cbd5e0;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 14px;
+    color: #2d3748;
+}
+
+.device-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.device-filter {
+    padding: 5px 9px;
+    border: 1px solid #e1e5e9;
+    border-radius: 6px;
+    background: #fff;
+    font: inherit;
+    font-size: 12px;
+    color: #4a5568;
+    cursor: pointer;
+}
+.device-filter:hover { background: #f8f9fa; }
+.device-filter[aria-pressed="true"] { background: #2d3748; border-color: #2d3748; color: #fff; }
+
+.device-list { flex: 1; overflow-y: auto; list-style: none; }
+
+.device-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border: 0;
+    border-bottom: 1px solid #f1f3f5;
+    background: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.device-row:hover { background: #f8f9fa; }
+.device-row.selected { background: #ebf5fd; }
+
+.device-search:focus-visible,
+.device-filter:focus-visible,
+.device-row:focus-visible { outline: 2px solid #3182ce; outline-offset: -2px; }
+
+.device-row-avatar {
+    flex: none;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    background: #e2e8f0;
+    overflow: hidden;
+}
+.device-row-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.device-row.is-offline .device-row-avatar,
+.device-row.is-never .device-row-avatar { opacity: .5; }
+
+.device-row-text { flex: 1; min-width: 0; }
+.device-row-name { font-size: 14px; font-weight: 500; color: #2d3748; }
+.device-row-name,
+.device-row-owner { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.device-row-owner,
+.device-row-seen { font-size: 12px; color: #5f6b7a; margin-top: 2px; }
+
+.device-row-side { flex: none; text-align: right; font-size: 12px; color: #5f6b7a; }
+.device-row-battery { margin-top: 4px; font-variant-numeric: tabular-nums; }
+.device-row-battery.low { color: #c53030; font-weight: 600; }
+
+.device-status { font-weight: 600; }
+.device-status.online { color: #1e7e34; }
+.device-status.late { color: #975a16; }
+.device-status.offline, .device-status.never { color: #5f6b7a; }
+
+.device-empty { padding: 32px 20px; font-size: 14px; line-height: 1.5; color: #5f6b7a; text-align: center; }
+.device-panel-foot { padding: 10px 16px; border-top: 1px solid #e1e5e9; font-size: 12px; color: #5f6b7a; }
+.device-panel-foot.failed { color: #c53030; }
+
+/* Details drawer. It never dims the map: the route and marker must stay visible. */
+#info-drawer { max-width: 100vw; z-index: 1002; }
+#drawer-overlay.visible { display: none; }
+
+.history-controls { display: flex; gap: 8px; }
+.history-controls input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 1px solid #cbd5e0;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 14px;
+    color: #2d3748;
+}
+.history-controls button {
+    width: 38px;
+    border: 1px solid #cbd5e0;
+    border-radius: 6px;
+    background: #fff;
+    color: #2d3748;
+    font-size: 18px;
+    cursor: pointer;
+}
+.history-controls button:hover:not(:disabled) { background: #f8f9fa; }
+.history-controls button:disabled { opacity: .4; cursor: not-allowed; }
+.history-summary { margin-top: 14px; font-size: 14px; font-weight: 600; color: #2d3748; }
+
+.history-list { list-style: none; }
+.history-row {
+    width: 100%;
+    display: flex;
+    gap: 12px;
+    padding: 12px 20px;
+    border: 0;
+    border-bottom: 1px solid #f1f3f5;
+    background: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.history-row:hover { background: #f8f9fa; }
+.history-row:focus-visible,
+.history-controls :focus-visible { outline: 2px solid #3182ce; outline-offset: -2px; }
+.history-title, .history-time { display: block; }
+.history-title { font-size: 14px; font-weight: 500; color: #2d3748; }
+.history-time { margin-top: 2px; font-size: 12px; color: #5f6b7a; }
+
+.history-mark { flex: none; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; }
+.history-row.move .history-mark::before { content: ''; width: 4px; height: 26px; border-radius: 2px; background: #1d4ed8; }
+.history-row.stop .history-mark,
+.history-stop-icon {
+    border-radius: 50%;
+    background: #2d3748;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+}
+.history-stop-icon { display: flex; align-items: center; justify-content: center; border: 2px solid #fff; }
+
+@media (max-width: 767px) {
+    #map { margin-left: 0; width: 100vw !important; height: 50vh !important; height: 50dvh !important; }
+    #device-panel {
+        inset: 50vh 0 0 0;
+        inset: 50dvh 0 0 0;
+        width: auto;
+        border-right: 0;
+        border-top: 1px solid #e1e5e9;
+    }
+    .device-panel-head { padding: 10px 16px; }
+    .device-panel-head h1 { display: none; }
+    .device-search { margin-top: 0; font-size: 16px; }
+    .device-filter { padding: 8px 10px; }
+    /* The details replace the list; the map stays in view above them */
+    #info-drawer { top: 50vh; top: 50dvh; height: 50vh; height: 50dvh; width: 100vw; right: -100vw; }
+}
+
+/* Phone controls in the drawer */
+.device-commands .command-state { margin: 0 0 12px; font-size: 12px; color: #4a5568; line-height: 1.5; }
+.device-commands.is-locked .command-state { color: #c53030; font-weight: 600; }
+.device-commands .command-label,
+.app-password-form label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 500; color: #495057; }
+.device-commands input,
+.app-password-form input {
+    width: 100%; box-sizing: border-box; padding: 9px 12px; margin-bottom: 12px;
+    border: 1px solid #dee2e6; border-radius: 6px; font-size: 13px;
+}
+.device-commands input:focus,
+.app-password-form input:focus { outline: none; border-color: #4299e1; box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.15); }
+.device-commands .command-buttons { display: flex; gap: 8px; margin-bottom: 8px; }
+.update-button.secondary { background: #edf2f7; color: #2d3748; }
+.update-button.secondary:hover:not(:disabled) { background: #e2e8f0; }
+.update-button.danger { background: #e53e3e; }
+.update-button.danger:hover:not(:disabled) { background: #c53030; }
+.device-row-locked {
+    margin-top: 3px; font-size: 11px; font-weight: 600; color: #c53030;
+}
+@media (max-width: 767px) {
+    .device-commands input, .app-password-form input { font-size: 16px; }
+}

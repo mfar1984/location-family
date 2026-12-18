@@ -346,6 +346,7 @@
             display: block;
         }
     </style>
+    <link rel="stylesheet" href="{{ asset('css/device-panel.css') }}?v={{ filemtime(public_path('css/device-panel.css')) }}">
 </head>
 <body>
     <!-- Floating User Menu -->
@@ -449,6 +450,22 @@
         </div>
     </div>
     
+    <aside id="device-panel" aria-label="Devices">
+        <div class="device-panel-head">
+            <h1>{{ Auth::user()->isAdmin() ? 'All devices' : 'My family' }}</h1>
+            <input type="search" id="device-search" class="device-search" aria-label="Search devices"
+                   placeholder="{{ Auth::user()->isAdmin() ? 'Search name or owner' : 'Search name' }}">
+            <div class="device-filters">
+                <button type="button" class="device-filter" data-status="all" aria-pressed="true">All <span class="count"></span></button>
+                <button type="button" class="device-filter" data-status="online" aria-pressed="false">Online <span class="count"></span></button>
+                <button type="button" class="device-filter" data-status="late" aria-pressed="false">Late <span class="count"></span></button>
+                <button type="button" class="device-filter" data-status="offline" aria-pressed="false">Offline <span class="count"></span></button>
+            </div>
+        </div>
+        <ul id="device-list" class="device-list"><li class="device-empty">Loading devices...</li></ul>
+        <div id="device-panel-foot" class="device-panel-foot" role="status"></div>
+    </aside>
+    
     <div id="map"></div>
     
     <!-- Drawer Overlay -->
@@ -510,7 +527,7 @@
                     <span class="material-symbols-outlined" style="font-size: 18px; font-weight: 300;">smartphone</span>
                     <span>Device</span>
                 </button>
-                <button class="drawer-tab-btn" data-tab="media" style="
+                <button class="drawer-tab-btn" data-tab="history" style="
                     flex: 1;
                     padding: 14px;
                     background: none;
@@ -526,8 +543,8 @@
                     align-items: center;
                     gap: 4px;
                 ">
-                    <span class="material-symbols-outlined" style="font-size: 18px; font-weight: 300;">videocam</span>
-                    <span>Media</span>
+                    <span class="material-symbols-outlined" style="font-size: 18px; font-weight: 300;">route</span>
+                    <span>History</span>
                 </button>
             </div>
             
@@ -591,6 +608,19 @@
                     </button>
                     <div class="update-message" id="update-message"></div>
                 </div>
+
+                <div class="info-section device-commands" id="device-commands">
+                    <h3>Phone controls</h3>
+                    <p class="command-state" id="command-state" role="status">-</p>
+                    <label class="command-label" for="command-message">Message shown on the phone (optional)</label>
+                    <input type="text" id="command-message" maxlength="200" placeholder="e.g. Please call mum">
+                    <div class="command-buttons">
+                        <button type="button" class="update-button" id="alarm-btn">Play sound</button>
+                        <button type="button" class="update-button secondary" id="stop-alarm-btn">Stop sound</button>
+                    </div>
+                    <button type="button" class="update-button danger" id="lock-btn">Lock phone</button>
+                    <div class="update-message" id="command-result"></div>
+                </div>
             </div>
             
             <!-- Tab 2: Device Info -->
@@ -632,40 +662,18 @@
                 </div>
             </div>
             
-            <!-- Tab 3: Media & Recording -->
-            <div class="drawer-tab-content" id="media-tab">
-                <div class="info-section" id="optional-status-section">
-                    <h3>Media Status</h3>
-                    <div class="info-item" id="microphone-item" style="display: none;">
-                        <span class="info-label">Microphone</span>
-                        <span class="info-value" id="drawer-microphone">-</span>
-                    </div>
-                    <div class="info-item" id="camera-item" style="display: none;">
-                        <span class="info-label">Camera</span>
-                        <span class="info-value" id="drawer-camera">-</span>
-                    </div>
-                    <div class="info-item" id="recording-item" style="display: none;">
-                        <span class="info-label">Recording</span>
-                        <span class="info-value" id="drawer-recording">-</span>
-                    </div>
-                </div>
-                
-                <!-- Placeholder for future recording features -->
+            <!-- Tab 3: Movement history -->
+            <div class="drawer-tab-content" id="history-tab">
                 <div class="info-section">
-                    <h3>Recording Controls</h3>
-                    <div style="
-                        text-align: center;
-                        padding: 40px 20px;
-                        color: #6c757d;
-                        background: #f8f9fa;
-                        border-radius: 8px;
-                        border: 2px dashed #dee2e6;
-                    ">
-                        <div style="font-size: 32px; margin-bottom: 12px;">🎬</div>
-                        <div style="font-weight: 500; margin-bottom: 8px;">Recording Features</div>
-                        <div style="font-size: 14px;">Camera capture and audio recording controls will be available here in future updates.</div>
+                    <h3>Movement history</h3>
+                    <div class="history-controls">
+                        <button type="button" id="history-prev" aria-label="Previous day">&lsaquo;</button>
+                        <input type="date" id="history-date" aria-label="Day">
+                        <button type="button" id="history-next" aria-label="Next day">&rsaquo;</button>
                     </div>
+                    <div class="history-summary" id="history-summary" role="status"></div>
                 </div>
+                <ul class="history-list" id="history-list"></ul>
             </div>
         </div>
     </div>
@@ -674,6 +682,10 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
             integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
             crossorigin=""></script>
+    
+    <script src="{{ asset('js/device-panel.js') }}?v={{ filemtime(public_path('js/device-panel.js')) }}"></script>
+    <script src="{{ asset('js/device-history.js') }}?v={{ filemtime(public_path('js/device-history.js')) }}"></script>
+    <script src="{{ asset('js/device-commands.js') }}?v={{ filemtime(public_path('js/device-commands.js')) }}"></script>
     
     <script>
         // Initialize map with default coordinates (will be updated from settings)
@@ -836,11 +848,14 @@
             // Add custom location button
             addLocationButton(map);
             
+            devicePanel.init(focusDevice);
+            deviceHistory.init();
+            
             // Now that map is initialized with correct center, start fetching locations
             fetchLocations();
             
-            // Poll for updates every 30 seconds as per requirements
-            setInterval(fetchLocations, 30000);
+            // Follow moving devices: they report about every 10 seconds
+            setInterval(fetchLocations, 10000);
         });
 
         // Store markers by deviceId
@@ -856,6 +871,7 @@
                     data.icons.forEach(icon => {
                         avatarIcons[icon.id] = icon;
                     });
+                    devicePanel.render();
                     
                     // Load user avatar after icons are loaded
                     loadUserAvatar();
@@ -956,105 +972,82 @@
             });
         }
         
+        function createPopup(location) {
+            return `<b>${escapeHtml(location.name)}</b><br>` +
+                `<span class="device-status ${location.status}">${DEVICE_STATUS_LABELS[location.status]}</span>, seen ${formatTimeAgo(location.lastSeen)}<br>` +
+                `Battery: ${location.batteryLevel ?? '-'}%`;
+        }
+        
+        // Show a device chosen in the list on the map
+        function focusDevice(device) {
+            const marker = markers[device.deviceId];
+            if (!marker) {
+                showNotification('This device has not sent a location yet', 'warning');
+                return;
+            }
+            openDrawer(marker.locationData);
+            fitBesideDrawer(L.latLngBounds([marker.getLatLng()]), 16);
+        }
+        
         // Fetch and display device locations
         async function fetchLocations() {
             try {
-                // Fetch locations for authenticated user (no email parameter needed)
-                const url = `/api/locations`;
+                const response = await fetch('/api/locations', { headers: { 'Accept': 'application/json' } });
                 
-                const response = await fetch(url);
+                if (response.status === 401) {
+                    window.location.href = '/login';
+                    return;
+                }
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                
                 const data = await response.json();
+                devicePanel.update([...data.locations, ...data.withoutLocation]);
                 
-                if (data.locations && data.locations.length > 0) {
-                    const bounds = [];
+                // Remove markers of devices that no longer exist
+                const currentIds = new Set(data.locations.map(l => l.deviceId));
+                Object.keys(markers).filter(id => !currentIds.has(id)).forEach(id => {
+                    markers[id].remove();
+                    delete markers[id];
+                });
+                
+                data.locations.forEach(location => {
+                    const position = [location.latitude, location.longitude];
+                    const icon = createAvatarIcon(location.avatar, location.isStale);
+                    let marker = markers[location.deviceId];
                     
-                    data.locations.forEach((location) => {
-                        const { deviceId, name, latitude, longitude, isStale, batteryLevel, signalStrength, avatar } = location;
-                        const icon = createAvatarIcon(avatar, isStale);
-                        
-                        // Update or create marker
-                        if (markers[deviceId]) {
-                            // Update existing marker
-                            markers[deviceId].setLatLng([latitude, longitude]);
-                            markers[deviceId].setIcon(icon);
-                            markers[deviceId].setPopupContent(
-                                `<b>${name}</b><br>` +
-                                `Battery: ${batteryLevel}%<br>` +
-                                `Signal: ${signalStrength} dBm<br>` +
-                                `${isStale ? '<span style="color: orange;">⚠ Stale data</span>' : '<span style="color: green;">✓ Active</span>'}`
-                            );
-                            
-                            // Update stored location data
-                            markers[deviceId].locationData = location;
-                        } else {
-                            // Create new marker
-                            const marker = L.marker([latitude, longitude], { icon })
-                                .addTo(map)
-                                .bindPopup(
-                                    `<b>${name}</b><br>` +
-                                    `Battery: ${batteryLevel}%<br>` +
-                                    `Signal: ${signalStrength} dBm<br>` +
-                                    `${isStale ? '<span style="color: orange;">⚠ Stale data</span>' : '<span style="color: green;">✓ Active</span>'}`
-                                );
-                            
-                            // Add click handler to open drawer
-                            marker.on('click', () => openDrawer(location));
-                            
-                            markers[deviceId] = marker;
-                        }
-                        
-                        // Store location data on marker for drawer access
-                        markers[deviceId].locationData = location;
-                        
-                        // Add to bounds for fitting
-                        bounds.push([latitude, longitude]);
-                    });
+                    if (marker) {
+                        marker.setLatLng(position).setIcon(icon).setPopupContent(createPopup(location));
+                    } else {
+                        marker = L.marker(position, { icon }).addTo(window.map).bindPopup(createPopup(location));
+                        marker.on('click', () => {
+                            devicePanel.select(marker.locationData.deviceId);
+                            openDrawer(marker.locationData);
+                        });
+                        markers[location.deviceId] = marker;
+                    }
                     
-                    // Fit map to show all markers on first load only
-                    if (isFirstLoad && bounds.length > 0) {
-                        map.fitBounds(bounds, { padding: [50, 50] });
-                        isFirstLoad = false;
-                    }
-                } else {
-                    // Show message if user has devices but no recent data
-                    if (data.message && data.deviceCount > 0) {
-                        
-                        // Show notification on map
-                        if (!document.getElementById('no-data-message')) {
-                            const messageDiv = document.createElement('div');
-                            messageDiv.id = 'no-data-message';
-                            messageDiv.style.cssText = `
-                                position: fixed;
-                                top: 80px;
-                                left: 50%;
-                                transform: translateX(-50%);
-                                background: #fff3cd;
-                                color: #856404;
-                                padding: 12px 20px;
-                                border-radius: 8px;
-                                box-shadow: 0 2px 10px rgba(0,0,0,0.2);
-                                z-index: 1002;
-                                font-size: 14px;
-                                max-width: 400px;
-                                text-align: center;
-                            `;
-                            messageDiv.innerHTML = `
-                                <strong>⚠ No Recent Location Data</strong><br>
-                                You have ${data.deviceCount} registered device(s), but they haven't sent location updates recently.
-                            `;
-                            document.body.appendChild(messageDiv);
-                            
-                            // Auto-hide after 10 seconds
-                            setTimeout(() => {
-                                if (document.getElementById('no-data-message')) {
-                                    document.getElementById('no-data-message').remove();
-                                }
-                            }, 10000);
-                        }
-                    }
+                    marker.locationData = location;
+                });
+                
+                // Keep the open details and today's route up to date
+                const shown = data.locations.find(l => l.deviceId === currentDeviceId);
+                if (shown && drawer.classList.contains('open')) {
+                    populateDrawer(shown);
+                }
+                deviceHistory.onLocations(data.locations);
+                
+                // On first load, frame the reachable devices, or all of them if none is reachable
+                if (isFirstLoad && data.locations.length > 0) {
+                    const reachable = data.locations.filter(l => l.status !== 'offline');
+                    const framed = reachable.length > 0 ? reachable : data.locations;
+                    window.map.fitBounds(framed.map(l => [l.latitude, l.longitude]), { padding: [50, 50], maxZoom: 15 });
+                    isFirstLoad = false;
                 }
             } catch (error) {
                 console.error('Error fetching locations:', error);
+                devicePanel.failed();
             }
         }
         
@@ -1087,6 +1080,22 @@
             if (existingSpinner) {
                 existingSpinner.remove();
             }
+            
+            populateDrawer(deviceData);
+            deviceCommands.setDevice(deviceData);
+            
+            deviceHistory.setDevice(deviceData);
+            if (document.getElementById('history-tab').classList.contains('active')) {
+                deviceHistory.open();
+            }
+            
+            // Open drawer and show overlay
+            drawer.classList.add('open');
+            overlay.classList.add('visible');
+        }
+        
+        // Fill the drawer with the latest data of a device
+        function populateDrawer(deviceData) {
             // Populate device name
             document.getElementById('drawer-device-name').textContent = deviceData.name || 'Unknown Device';
             
@@ -1094,7 +1103,7 @@
             const drawerAvatar = document.getElementById('drawer-avatar');
             if (deviceData.avatar) {
                 if (deviceData.avatar.type === 'upload' && deviceData.avatar.url) {
-                    drawerAvatar.innerHTML = `<img src="${deviceData.avatar.url}" alt="${deviceData.name}" />`;
+                    drawerAvatar.innerHTML = `<img src="${deviceData.avatar.url}" alt="${escapeHtml(deviceData.name)}" />`;
                     drawerAvatar.style.background = 'white';
                 } else if (deviceData.avatar.type === 'icon' && deviceData.avatar.value && avatarIcons[deviceData.avatar.value]) {
                     const iconData = avatarIcons[deviceData.avatar.value];
@@ -1132,97 +1141,20 @@
             }
             
             // Populate signal strength
-            const signalStrength = deviceData.signalStrength || 0;
-            document.getElementById('drawer-signal').textContent = `${signalStrength} dBm`;
+            const signalStrength = deviceData.signalStrength;
+            document.getElementById('drawer-signal').textContent = signalStrength ? `${signalStrength} dBm` : '-';
             
             // Populate status
             const statusElement = document.getElementById('drawer-status');
-            if (deviceData.isStale) {
-                statusElement.innerHTML = '<span class="status-badge status-stale">Stale</span>';
-            } else {
-                statusElement.innerHTML = '<span class="status-badge status-active">Active</span>';
-            }
+            const statusClass = { online: 'status-active', late: 'status-stale', offline: 'status-inactive' }[deviceData.status];
+            statusElement.innerHTML = `<span class="status-badge ${statusClass}">${DEVICE_STATUS_LABELS[deviceData.status]}</span>`;
             
             // Populate timestamp
             const timestamp = deviceData.lastUpdate;
             const date = new Date(timestamp);
             document.getElementById('drawer-timestamp').textContent = date.toLocaleString();
             
-            // Calculate time ago
-            const now = Date.now();
-            const diffMs = now - timestamp;
-            const diffSec = Math.floor(diffMs / 1000);
-            const diffMin = Math.floor(diffSec / 60);
-            const diffHour = Math.floor(diffMin / 60);
-            
-            let timeAgo;
-            if (diffSec < 60) {
-                timeAgo = `${diffSec} seconds ago`;
-            } else if (diffMin < 60) {
-                timeAgo = `${diffMin} minute${diffMin !== 1 ? 's' : ''} ago`;
-            } else {
-                timeAgo = `${diffHour} hour${diffHour !== 1 ? 's' : ''} ago`;
-            }
-            document.getElementById('drawer-time-ago').textContent = timeAgo;
-            
-            // Handle optional status fields (now in Media tab)
-            const optionalSection = document.getElementById('optional-status-section');
-            let hasOptionalStatus = false;
-            
-            // Microphone status
-            if (deviceData.microphoneStatus !== null && deviceData.microphoneStatus !== undefined) {
-                document.getElementById('microphone-item').style.display = 'flex';
-                document.getElementById('drawer-microphone').textContent = deviceData.microphoneStatus ? 'Active' : 'Inactive';
-                hasOptionalStatus = true;
-            } else {
-                document.getElementById('microphone-item').style.display = 'none';
-            }
-            
-            // Camera status
-            if (deviceData.cameraStatus !== null && deviceData.cameraStatus !== undefined) {
-                document.getElementById('camera-item').style.display = 'flex';
-                document.getElementById('drawer-camera').textContent = deviceData.cameraStatus ? 'Active' : 'Inactive';
-                hasOptionalStatus = true;
-            } else {
-                document.getElementById('camera-item').style.display = 'none';
-            }
-            
-            // Recording status
-            if (deviceData.recordingStatus !== null && deviceData.recordingStatus !== undefined) {
-                document.getElementById('recording-item').style.display = 'flex';
-                document.getElementById('drawer-recording').textContent = deviceData.recordingStatus ? 'Active' : 'Inactive';
-                hasOptionalStatus = true;
-            } else {
-                document.getElementById('recording-item').style.display = 'none';
-            }
-            
-            // Show/hide media tab indicator if there's media status data
-            const mediaTabBtn = document.querySelector('[data-tab="media"]');
-            if (hasOptionalStatus) {
-                // Add indicator dot to media tab if there's active media
-                if (!mediaTabBtn.querySelector('.status-indicator')) {
-                    const indicator = document.createElement('span');
-                    indicator.className = 'status-indicator';
-                    indicator.style.cssText = `
-                        position: absolute;
-                        top: 8px;
-                        right: 8px;
-                        width: 8px;
-                        height: 8px;
-                        background: #4CAF50;
-                        border-radius: 50%;
-                        border: 2px solid white;
-                    `;
-                    mediaTabBtn.style.position = 'relative';
-                    mediaTabBtn.appendChild(indicator);
-                }
-            } else {
-                // Remove indicator if no media status
-                const indicator = mediaTabBtn.querySelector('.status-indicator');
-                if (indicator) {
-                    indicator.remove();
-                }
-            }
+            document.getElementById('drawer-time-ago').textContent = formatTimeAgo(deviceData.lastSeen);
             
             // Populate device info
             document.getElementById('drawer-ip-address').textContent = deviceData.ipAddress || 'N/A';
@@ -1241,16 +1173,15 @@
             } else {
                 phoneNumberItem.style.display = 'none';
             }
-            
-            // Open drawer and show overlay
-            drawer.classList.add('open');
-            overlay.classList.add('visible');
         }
         
         // Close drawer
         function closeDrawer() {
             drawer.classList.remove('open');
             overlay.classList.remove('visible');
+            deviceHistory.close();
+            deviceCommands.close();
+            devicePanel.select(null);
         }
         
         // Drawer tab functionality
@@ -1279,6 +1210,13 @@
                         content.classList.remove('active');
                     });
                     document.getElementById(tabName + '-tab').classList.add('active');
+                    
+                    // The route is on the map only while its tab is open
+                    if (tabName === 'history') {
+                        deviceHistory.open();
+                    } else {
+                        deviceHistory.close();
+                    }
                 });
                 
                 // Add hover effects
@@ -1341,7 +1279,7 @@
                 const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
                 
                 // Call the manual update API endpoint
-                const response = await fetch(`/api/devices/${currentDeviceId}/update`, {
+                const response = await fetch(`/api/devices/${encodeURIComponent(currentDeviceId)}/update`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -1667,6 +1605,24 @@
                             </button>
                         </div>
                     </form>
+                <div id="app-password-section" style="margin-top: 28px; padding-top: 20px; border-top: 1px solid #e9ecef;">
+                    <h4 style="margin: 0 0 6px; color: #2c3e50; font-size: 16px; font-weight: 500;">App password</h4>
+                    <p id="app-password-status" style="margin: 0 0 16px; color: #6c757d; font-size: 12px; line-height: 1.5;">
+                        Needed to set up LocaFam on a child's phone and to unlock a locked phone on the phone itself.
+                    </p>
+                    <form id="app-password-form" class="app-password-form">
+                        <label for="app-password-account">Your account password</label>
+                        <input type="password" id="app-password-account" autocomplete="current-password" required>
+                        <label for="app-password-new">New app password (at least 6 characters)</label>
+                        <input type="password" id="app-password-new" autocomplete="new-password" minlength="6" required>
+                        <label for="app-password-confirm">Confirm app password</label>
+                        <input type="password" id="app-password-confirm" autocomplete="new-password" minlength="6" required>
+                        <div class="update-message" id="app-password-result"></div>
+                        <div style="text-align: right;">
+                            <button type="submit" class="update-button" style="width: auto; display: inline-flex;">Save app password</button>
+                        </div>
+                    </form>
+                </div>
                 </div>
                 
                 <!-- Devices Tab -->
@@ -1942,7 +1898,7 @@
                         font-size: 18px;
                     ">${device.avatar?.type === 'icon' ? '📱' : '📱'}</div>
                     <div>
-                        <div style="font-weight: 500; color: #2c3e50; font-size: 14px;" id="device-name-${device.device_id}">${device.name}</div>
+                        <div style="font-weight: 500; color: #2c3e50; font-size: 14px;" id="device-name-${escapeHtml(device.device_id)}">${escapeHtml(device.name)}</div>
                         <div style="font-size: 12px; color: #6c757d;">${device.device_id}</div>
                         <div style="font-size: 11px; color: ${device.is_active ? '#28a745' : '#dc3545'};">
                             ${device.is_active ? '● Active' : '● Inactive'}
@@ -1950,7 +1906,7 @@
                     </div>
                 </div>
                 <div style="display: flex; gap: 8px;">
-                    <button onclick="requestDeviceUpdate('${device.device_id}')" style="
+                    <button onclick="requestDeviceUpdate(${escapeHtml(JSON.stringify(device.device_id))})" style="
                         background: none;
                         border: none;
                         color: #4CAF50;
@@ -1966,7 +1922,7 @@
                     " onmouseover="this.style.background='rgba(76, 175, 80, 0.1)'" onmouseout="this.style.background='none'" title="Request location update">
                         <span class="material-symbols-outlined" style="font-size: 18px; font-weight: 300;">update</span>
                     </button>
-                    <button onclick="generateVerificationCode('${device.device_id}')" style="
+                    <button onclick="generateVerificationCode(${escapeHtml(JSON.stringify(device.device_id))})" style="
                         background: none;
                         border: none;
                         color: #FF9800;
@@ -1982,7 +1938,7 @@
                     " onmouseover="this.style.background='rgba(255, 152, 0, 0.1)'" onmouseout="this.style.background='none'" title="Generate verification code">
                         <span class="material-symbols-outlined" style="font-size: 18px; font-weight: 300;">vpn_key_alert</span>
                     </button>
-                    <button onclick="editDevice('${device.device_id}', '${device.name}')" style="
+                    <button onclick="editDevice(${escapeHtml(JSON.stringify(device.device_id))}, ${escapeHtml(JSON.stringify(device.name))})" style="
                         background: none;
                         border: none;
                         color: #2196F3;
@@ -1998,7 +1954,7 @@
                     " onmouseover="this.style.background='rgba(33, 150, 243, 0.1)'" onmouseout="this.style.background='none'" title="Edit device name">
                         <span class="material-symbols-outlined" style="font-size: 18px; font-weight: 300;">edit</span>
                     </button>
-                    <button onclick="deleteDevice('${device.device_id}')" style="
+                    <button onclick="deleteDevice(${escapeHtml(JSON.stringify(device.device_id))})" style="
                         background: none;
                         border: none;
                         color: #f44336;
@@ -2485,6 +2441,62 @@
             }
         });
         
+        // App password: set on the website, typed on the child's phone
+        async function loadAppPasswordStatus() {
+            try {
+                const response = await fetch('/api/user/profile-data', { headers: { Accept: 'application/json' } });
+                if (!response.ok) return;
+                const data = await response.json();
+                const status = document.getElementById('app-password-status');
+                status.textContent = data.has_app_password
+                    ? 'An app password is set. It is needed to set up LocaFam on a child\'s phone and to unlock a locked phone on the phone itself. Saving a new one replaces it.'
+                    : 'No app password yet. Set one before you install LocaFam on a child\'s phone: the phone cannot be set up without it.';
+                status.style.color = data.has_app_password ? '#6c757d' : '#c53030';
+            } catch (error) {
+                console.error('Could not load app password status', error);
+            }
+        }
+        loadAppPasswordStatus();
+
+        document.getElementById('app-password-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const result = document.getElementById('app-password-result');
+            const show = (text, ok) => { result.className = 'update-message ' + (ok ? 'success' : 'error'); result.textContent = text; };
+            const appPassword = document.getElementById('app-password-new').value;
+
+            if (appPassword !== document.getElementById('app-password-confirm').value) {
+                show('The app passwords do not match', false);
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/user/app-password', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                    },
+                    body: JSON.stringify({
+                        current_password: document.getElementById('app-password-account').value,
+                        app_password: appPassword,
+                        app_password_confirmation: appPassword,
+                    })
+                });
+                const data = await response.json();
+                if (response.ok) {
+                    show('App password saved', true);
+                    e.target.reset();
+                    loadAppPasswordStatus();
+                } else {
+                    const firstError = data.errors ? Object.values(data.errors)[0][0] : null;
+                    show(firstError || data.message || 'Could not save the app password', false);
+                }
+            } catch (error) {
+                show('Network error. Please try again.', false);
+            }
+        });
+
         // Avatar picker functionality
         const avatarPickerModal = document.getElementById('avatar-picker-modal');
         const closeAvatarPicker = document.getElementById('close-avatar-picker');
