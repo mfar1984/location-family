@@ -16,7 +16,7 @@
           crossorigin=""/>
     
     <!-- Admin Settings CSS -->
-    <link rel="stylesheet" href="{{ asset('css/admin-settings.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/admin-settings.css') }}?v={{ filemtime(public_path('css/admin-settings.css')) }}">
     
     <style>
         * {
@@ -2688,6 +2688,6 @@
     @include('components.admin-settings-modal')
     
     <!-- Admin Settings JavaScript -->
-    <script src="{{ asset('js/admin-settings.js') }}"></script>
+    <script src="{{ asset('js/admin-settings.js') }}?v={{ filemtime(public_path('js/admin-settings.js')) }}"></script>
 </body>
 </html>
