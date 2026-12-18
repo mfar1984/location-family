@@ -62,6 +62,15 @@ class SettingsService
     }
 
     /**
+     * Sign-up verification: true means phone numbers are verified by SMS,
+     * false means email addresses are verified instead.
+     */
+    public function smsVerificationEnabled(): bool
+    {
+        return (string) $this->get('sms_verification_enabled', '0') === '1';
+    }
+
+    /**
      * Clear the settings cache
      * Called after any setting update
      */

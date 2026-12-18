@@ -96,9 +96,8 @@ class LocationPingController extends Controller
         if (!$device->user->approved) {
             return $this->error('User account not approved', 'USER_NOT_APPROVED', 403);
         }
-        if ($device->user->suspended) {
-            return $this->error('User account suspended', 'USER_SUSPENDED', 403);
-        }
+        // A suspended account keeps its phones reporting: suspension only
+        // stops the parent signing in to the website and parent app.
 
         return $device;
     }

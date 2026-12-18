@@ -85,6 +85,7 @@ class AdminController extends Controller
                 'infobip_api_key' => 'nullable|string',
                 'infobip_base_url' => 'nullable|string',
                 'infobip_sender_number' => 'nullable|string',
+                'sms_verification_enabled' => 'nullable|in:0,1',
             ]);
 
             $this->settingsService->bulkUpdate($validated);

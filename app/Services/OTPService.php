@@ -29,6 +29,15 @@ class OTPService
     const MAX_ATTEMPTS = 3;
 
     /**
+     * Cache key that marks a phone number (in +60 form) as verified by SMS,
+     * read by sign-up. Kept for 15 minutes.
+     */
+    public static function phoneVerifiedKey(string $formattedPhone): string
+    {
+        return 'otp:phone-verified:' . md5($formattedPhone);
+    }
+
+    /**
      * Generate OTP for phone number or email
      * 
      * @param string $identifier Phone number or email

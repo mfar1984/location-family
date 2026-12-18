@@ -35,6 +35,14 @@ class OTPController extends Controller
                 ], 500);
             }
 
+            if (!app(\App\Services\SettingsService::class)->smsVerificationEnabled()) {
+                return response()->json([
+                    'error' => true,
+                    'message' => 'Phone verification by SMS is turned off.',
+                    'code' => 'SMS_VERIFICATION_OFF'
+                ], 403);
+            }
+
             $validated = $request->validate([
                 'phone_number' => ['required', 'string', 'regex:/^(\+?60|0)[0-9]{8,10}$/']
             ]);
@@ -211,9 +219,12 @@ class OTPController extends Controller
             $isValid = $this->otpService->verify($identifier, $code, $type);
 
             if ($isValid) {
-                // Store verification status in session
-                $sessionKey = "otp_verified_{$type}_{$identifier}";
-                session([$sessionKey => true]);
+                // Remember the verified number for sign-up (the API has no session)
+                if ($type === 'phone') {
+                    \Illuminate\Support\Facades\Cache::put(
+                        OTPService::phoneVerifiedKey($this->formatPhoneNumber($identifier)), true, 900
+                    );
+                }
 
                 // If this is email verification, find user by email and mark as verified
                 if ($type === 'email') {
@@ -373,6 +384,14 @@ class OTPController extends Controller
                 ], 429);
             }
 
+            if ($type === 'phone' && !app(\App\Services\SettingsService::class)->smsVerificationEnabled()) {
+                return response()->json([
+                    'error' => true,
+                    'message' => 'Phone verification by SMS is turned off.',
+                    'code' => 'SMS_VERIFICATION_OFF'
+                ], 403);
+            }
+
             // Generate new OTP (invalidates old one)
             $otpCode = $this->otpService->generate($identifier, $type);
 
@@ -427,28 +446,9 @@ class OTPController extends Controller
      */
     protected function sendOTPEmail(string $email, string $otpCode): array
     {
-        try {
-            Mail::raw(
-                "Your GPS Tracker email verification code is: {$otpCode}\n\n" .
-                "This code will expire in 5 minutes. Do not share this code with anyone.\n\n" .
-                "If you did not request this code, please ignore this email.",
-                function ($message) use ($email) {
-                    $message->to($email)
-                            ->subject('GPS Tracker - Email Verification Code');
-                }
-            );
+        $name = \App\Models\User::where('email', $email)->value('name');
 
-            return [
-                'success' => true,
-                'message' => 'Email sent successfully'
-            ];
-
-        } catch (\Exception $e) {
-            return [
-                'success' => false,
-                'error' => 'Failed to send email: ' . $e->getMessage()
-            ];
-        }
+        return app(\App\Services\VerificationMailer::class)->sendCode($email, $otpCode, $name);
     }
 
     /**

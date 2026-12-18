@@ -381,3 +381,41 @@
 .admin-table .material-symbols-outlined:hover {
     background: rgba(0, 0, 0, 0.1);
 }
+/* Sign-up verification switch (SMS tab) */
+.sms-switch {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    margin-bottom: 22px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #f8fafc;
+    cursor: pointer;
+}
+.sms-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.sms-switch-track {
+    flex: none;
+    position: relative;
+    width: 44px;
+    height: 24px;
+    border-radius: 12px;
+    background: #cbd5e1;
+    transition: background 0.2s;
+}
+.sms-switch-thumb {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+    transition: transform 0.2s;
+}
+.sms-switch input:checked + .sms-switch-track { background: #4caf50; }
+.sms-switch input:checked + .sms-switch-track .sms-switch-thumb { transform: translateX(20px); }
+.sms-switch input:focus-visible + .sms-switch-track { outline: 2px solid #4a90e2; outline-offset: 2px; }
+.sms-switch-text { display: flex; flex-direction: column; gap: 3px; font-size: 14px; color: #2c3e50; }
+.sms-switch-text span { font-size: 12px; color: #6c757d; }

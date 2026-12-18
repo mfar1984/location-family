@@ -452,6 +452,24 @@
             to { transform: rotate(360deg); }
         }
         
+        .email-code-note {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            margin: -4px 0 18px;
+            padding: 12px 14px;
+            border-radius: 8px;
+            background: #eef5fd;
+            color: #1e4f8a;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .email-code-note .material-icons {
+            font-size: 20px;
+            color: #1565c0;
+        }
+
         .hidden {
             display: none;
         }
@@ -586,7 +604,7 @@
                             >
                             <span class="input-icon material-icons">phone</span>
                         </div>
-                        <button type="button" id="send-phone-otp" class="btn btn-primary">
+                        <button type="button" id="send-phone-otp" class="btn btn-primary{{ $smsVerification ? '' : ' hidden' }}">
                             Send OTP
                         </button>
                     </div>
@@ -595,6 +613,13 @@
                     </div>
                     <div id="phone-countdown" class="countdown hidden"></div>
                 </div>
+
+                @unless ($smsVerification)
+                    <p class="email-code-note">
+                        <span class="material-icons">mark_email_read</span>
+                        After you create your account, we will email you a 6-digit code to confirm your email address.
+                    </p>
+                @endunless
                 
                 <div class="form-group hidden" id="phone-otp-group">
                     <label for="phone_otp">Phone Verification Code</label>
@@ -647,7 +672,7 @@
                     </div>
                 </div>
                 
-                <button type="submit" class="btn-register" id="create-account-btn" disabled>
+                <button type="submit" class="btn-register" id="create-account-btn" @if ($smsVerification) disabled @endif>
                     Create Account
                 </button>
             </form>
@@ -666,8 +691,12 @@
         // Get CSRF token
         const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
         
+        // Sign-up verification: SMS on means the phone number is verified here,
+        // SMS off means the email address is verified after the account is made
+        const smsVerification = @json($smsVerification);
+
         // State variables
-        let phoneVerified = false;
+        let phoneVerified = !smsVerification;
         let phoneOtpExpiry = null;
         let resendCooldown = null;
         
@@ -981,7 +1010,8 @@
             phoneVerificationStatus.classList.add('hidden');
             phoneCountdown.classList.add('hidden');
             phoneOtpCountdown.classList.add('hidden');
-            phoneVerified = false;
+            phoneVerified = !smsVerification;
+            if (!smsVerification) sendPhoneOtpBtn.style.display = 'none';
             updateCreateAccountButton();
         }
         

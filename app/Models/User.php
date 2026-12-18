@@ -121,6 +121,16 @@ class User extends Authenticatable
     }
     
     /**
+     * Whether the user finished sign-up verification: by email, or by an
+     * SMS-verified phone number (SMS sign-up approves the account at once).
+     */
+    public function isVerified(): bool
+    {
+        return $this->email_verified_at !== null
+            || ($this->phone_verified_at !== null && $this->isApproved());
+    }
+
+    /**
      * Check if user can login (approved and not suspended)
      * 
      * @return bool

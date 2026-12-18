@@ -115,6 +115,8 @@ async function loadSettings() {
             document.getElementById('infobip-api-key').value = data.data.infobip_api_key || '';
             document.getElementById('infobip-base-url').value = data.data.infobip_base_url || '';
             document.getElementById('infobip-sender-number').value = data.data.infobip_sender_number || '';
+            document.getElementById('sms-verification-enabled').checked = data.data.sms_verification_enabled === '1';
+            updateSmsVerificationHint();
         }
     } catch (error) {
         console.error('Failed to load settings:', error);
@@ -201,6 +203,15 @@ document.getElementById('test-email').addEventListener('click', async () => {
     }
 });
 
+// Sign-up verification: SMS on means phone numbers are verified, off means email
+function updateSmsVerificationHint() {
+    const on = document.getElementById('sms-verification-enabled').checked;
+    document.getElementById('sms-verification-hint').textContent = on
+        ? 'On: new users must verify their phone number by SMS.'
+        : 'Off: new users verify their email address instead.';
+}
+document.getElementById('sms-verification-enabled').addEventListener('change', updateSmsVerificationHint);
+
 // Save SMS settings
 document.getElementById('save-sms').addEventListener('click', async () => {
     const button = document.getElementById('save-sms');
@@ -218,7 +229,8 @@ document.getElementById('save-sms').addEventListener('click', async () => {
             body: JSON.stringify({
                 infobip_api_key: document.getElementById('infobip-api-key').value,
                 infobip_base_url: document.getElementById('infobip-base-url').value,
-                infobip_sender_number: document.getElementById('infobip-sender-number').value
+                infobip_sender_number: document.getElementById('infobip-sender-number').value,
+                sms_verification_enabled: document.getElementById('sms-verification-enabled').checked ? '1' : '0'
             })
         });
         

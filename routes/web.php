@@ -24,7 +24,7 @@ Route::get('/dashboard', function () {
     $user = auth()->user();
     
     // If user hasn't verified email, redirect to email verification
-    if (!$user->email_verified_at) {
+    if (!$user->isVerified()) {
         return redirect()->route('email.verification')->with('info', 'Please verify your email address to continue.');
     }
     
@@ -42,7 +42,7 @@ Route::get('/', function () {
         $user = auth()->user();
         
         // If user hasn't verified email, redirect to email verification
-        if (!$user->email_verified_at) {
+        if (!$user->isVerified()) {
             return redirect()->route('email.verification')->with('info', 'Please verify your email address to continue.');
         }
         

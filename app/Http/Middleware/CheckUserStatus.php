@@ -36,7 +36,7 @@ class CheckUserStatus
 
                 // If user hasn't verified email, they should be redirected to email verification
                 // But we allow API access for basic profile/user data
-                if (!$user->email_verified_at) {
+                if (!$user->isVerified()) {
                     // Allow access to basic user endpoints needed for email verification flow
                     $allowedPaths = [
                         '/api/user/profile-data',

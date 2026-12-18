@@ -401,13 +401,7 @@ class DeviceController extends Controller
             ], 403);
         }
 
-        if ($user->suspended) {
-            return response()->json([
-                'error' => true,
-                'message' => 'User account suspended',
-                'code' => 'USER_SUSPENDED',
-            ], 403);
-        }
+        // Suspension does not stop a phone that is already registered.
 
         // Verify device belongs to this user
         $device = Device::where('device_id', $request->device_id)

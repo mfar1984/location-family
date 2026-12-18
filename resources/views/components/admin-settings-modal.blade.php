@@ -166,6 +166,15 @@
                 <p style="color: #7f8c8d; margin-bottom: 20px;">
                     Configure Infobip API settings for sending SMS messages.
                 </p>
+
+                <label class="sms-switch" for="sms-verification-enabled">
+                    <input type="checkbox" id="sms-verification-enabled">
+                    <span class="sms-switch-track"><span class="sms-switch-thumb"></span></span>
+                    <span class="sms-switch-text">
+                        <strong>Verify phone numbers by SMS at sign up</strong>
+                        <span id="sms-verification-hint">Off: new users verify their email address instead.</span>
+                    </span>
+                </label>
                 
                 <div class="admin-form-group">
                     <label>Infobip API Key</label>
