@@ -419,3 +419,51 @@
 .sms-switch input:focus-visible + .sms-switch-track { outline: 2px solid #4a90e2; outline-offset: 2px; }
 .sms-switch-text { display: flex; flex-direction: column; gap: 3px; font-size: 14px; color: #2c3e50; }
 .sms-switch-text span { font-size: 12px; color: #6c757d; }
+
+/* Change password dialog (User List) */
+.set-password-dialog {
+    width: min(420px, calc(100vw - 32px));
+    margin: auto;
+    padding: 0;
+    border: none;
+    border-radius: 12px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+}
+.set-password-dialog::backdrop { background: rgba(15, 23, 42, 0.45); }
+.set-password-dialog form { padding: 24px; display: flex; flex-direction: column; }
+.set-password-dialog h3 { margin: 0 0 4px; color: #2c3e50; font-size: 18px; }
+.set-password-for { margin: 0 0 18px; color: #6c757d; font-size: 13px; }
+.set-password-dialog label { font-size: 13px; font-weight: 600; color: #2c3e50; margin-bottom: 6px; }
+.set-password-dialog input {
+    width: 100%;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    font-size: 14px;
+    box-sizing: border-box;
+}
+.set-password-dialog input:focus { outline: none; border-color: #4a90e2; }
+.set-password-input { position: relative; }
+.set-password-input input { padding-right: 40px; }
+.set-password-show {
+    position: absolute;
+    right: 6px;
+    top: 6px;
+    border: none;
+    background: none;
+    color: #95a5a6;
+    cursor: pointer;
+    padding: 2px;
+}
+.set-password-hint { margin: 0 0 12px; font-size: 12px; line-height: 1.5; color: #6c757d; }
+.set-password-error {
+    margin: 0 0 12px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: #fdecea;
+    color: #b02a37;
+    font-size: 13px;
+}
+.set-password-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+.set-password-actions .admin-btn:not(.admin-btn-primary) { background: #e9ecef; color: #2c3e50; }

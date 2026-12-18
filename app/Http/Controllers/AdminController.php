@@ -458,6 +458,59 @@ class AdminController extends Controller
     }
 
     /**
+     * Email the user a link to choose a new password (admin only)
+     * POST /api/admin/users/{userId}/send-password-reset
+     */
+    public function sendPasswordReset($userId): JsonResponse
+    {
+        $user = \App\Models\User::find($userId);
+        if (!$user) {
+            return response()->json(['error' => true, 'message' => 'User not found', 'code' => 'USER_NOT_FOUND'], 404);
+        }
+        if (!$user->email) {
+            return response()->json(['error' => true, 'message' => 'This user has no email address', 'code' => 'NO_EMAIL'], 422);
+        }
+
+        $token = \Illuminate\Support\Facades\Password::broker()->createToken($user);
+        $url = route('password.reset', ['token' => $token, 'email' => $user->email]);
+
+        $result = app(\App\Services\VerificationMailer::class)->sendPasswordReset($user, $url);
+        if (!$result['success']) {
+            return response()->json(['error' => true, 'message' => $result['error'], 'code' => 'EMAIL_SEND_FAILED'], 500);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => "Password reset link sent to {$user->email}",
+        ]);
+    }
+
+    /**
+     * Set a new password for the user by hand (admin only)
+     * PUT /api/admin/users/{userId}/password
+     */
+    public function setUserPassword(Request $request, $userId): JsonResponse
+    {
+        $user = \App\Models\User::find($userId);
+        if (!$user) {
+            return response()->json(['error' => true, 'message' => 'User not found', 'code' => 'USER_NOT_FOUND'], 404);
+        }
+
+        $validated = $request->validate([
+            'password' => 'required|string|min:8|max:100|confirmed',
+        ]);
+
+        $user->forceFill(['password' => \Illuminate\Support\Facades\Hash::make($validated['password'])])->save();
+        // An admin changing their own password stays signed in here
+        $user->signOutEverywhere($request->user()?->id === $user->id ? $request->session()->getId() : null);
+
+        return response()->json([
+            'success' => true,
+            'message' => "Password changed for {$user->username}",
+        ]);
+    }
+
+    /**
      * Delete user (admin only)
      * DELETE /api/admin/users/{userId}
      */

@@ -131,6 +131,23 @@ class User extends Authenticatable
     }
 
     /**
+     * After a password change: end the user's website and parent app
+     * sign-ins. Phone tokens stay, so the children's phones keep working.
+     */
+    public function signOutEverywhere(?string $keepSessionId = null): void
+    {
+        $this->tokens()->where('name', 'parent-app')->delete();
+        $this->forceFill(['remember_token' => \Illuminate\Support\Str::random(60)])->save();
+
+        if (config('session.driver') === 'database') {
+            \Illuminate\Support\Facades\DB::table(config('session.table', 'sessions'))
+                ->where('user_id', $this->id)
+                ->when($keepSessionId, fn ($q) => $q->where('id', '!=', $keepSessionId))
+                ->delete();
+        }
+    }
+
+    /**
      * Check if user can login (approved and not suspended)
      * 
      * @return bool

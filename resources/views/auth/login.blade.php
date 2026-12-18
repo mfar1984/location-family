@@ -251,6 +251,15 @@
             font-size: 14px;
         }
         
+        .success-message {
+            background: #e8f6ee;
+            color: #1e7a46;
+            padding: 12px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+
         .login-btn {
             width: 100%;
             padding: 18px;
@@ -379,6 +388,12 @@
                 <p>Please sign in to your account</p>
             </div>
             
+            @if (session('success') && !$errors->any())
+                <div class="success-message">
+                    {{ session('success') }}
+                </div>
+            @endif
+
             @if ($errors->any())
                 <div class="error-message">
                     {{ $errors->first() }}

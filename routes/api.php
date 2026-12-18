@@ -99,6 +99,8 @@ Route::middleware(['web', 'admin'])->prefix('admin')->group(function () {
     Route::post('/users/{userId}/suspend', [App\Http\Controllers\AdminController::class, 'suspendUser']);
     Route::post('/users/{userId}/unsuspend', [App\Http\Controllers\AdminController::class, 'unsuspendUser']);
     Route::delete('/users/{userId}', [App\Http\Controllers\AdminController::class, 'deleteUser']);
+    Route::post('/users/{userId}/send-password-reset', [App\Http\Controllers\AdminController::class, 'sendPasswordReset'])->middleware('throttle:10,1');
+    Route::put('/users/{userId}/password', [App\Http\Controllers\AdminController::class, 'setUserPassword']);
     
     // Device cleanup endpoint
     Route::post('/devices/cleanup-inactive', [DeviceController::class, 'cleanupInactive']);

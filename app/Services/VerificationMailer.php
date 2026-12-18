@@ -45,6 +45,39 @@ class VerificationMailer
     }
 
     /**
+     * Email a link to choose a new password.
+     *
+     * @return array{success: bool, error?: string}
+     */
+    public function sendPasswordReset(\App\Models\User $user, string $url): array
+    {
+        try {
+            $this->useSavedSmtp();
+
+            $data = [
+                'name' => $user->name ?: $user->username,
+                'username' => $user->username,
+                'url' => $url,
+                'appName' => 'LocaFam',
+                'minutes' => (int) config('auth.passwords.users.expire', 60),
+                'siteUrl' => rtrim(config('app.url'), '/'),
+            ];
+
+            Mail::send(
+                ['html' => 'emails.password-reset', 'text' => 'emails.password-reset-text'],
+                $data,
+                fn ($message) => $message->to($user->email)->subject('Reset your LocaFam password')
+            );
+
+            return ['success' => true];
+        } catch (\Throwable $e) {
+            report($e);
+
+            return ['success' => false, 'error' => 'Could not send the email. Check the SMTP settings and try again.'];
+        }
+    }
+
+    /**
      * Point the mailer at the SMTP account from Admin Settings, when one is saved.
      */
     private function useSavedSmtp(): void

@@ -81,6 +81,45 @@ class AuthController extends Controller
     }
     
     /**
+     * Show the "choose a new password" page from the emailed link
+     */
+    public function showResetPassword(Request $request, string $token)
+    {
+        return view('auth.reset-password', [
+            'token' => $token,
+            'email' => (string) $request->query('email', ''),
+        ]);
+    }
+
+    /**
+     * Save the new password chosen from the emailed link
+     */
+    public function resetPassword(Request $request)
+    {
+        $request->validate([
+            'token' => 'required|string',
+            'email' => 'required|email',
+            'password' => 'required|string|min:8|max:100|confirmed',
+        ]);
+
+        $status = \Illuminate\Support\Facades\Password::reset(
+            $request->only('email', 'password', 'password_confirmation', 'token'),
+            function (User $user, string $password) {
+                $user->forceFill(['password' => Hash::make($password)])->save();
+                $user->signOutEverywhere();
+            }
+        );
+
+        if ($status !== \Illuminate\Support\Facades\Password::PASSWORD_RESET) {
+            return back()->withErrors([
+                'password' => 'This reset link is not valid any more. Ask for a new one.',
+            ])->withInput($request->only('email'));
+        }
+
+        return redirect()->route('login')->with('success', 'Your password was changed. Sign in with the new password.');
+    }
+
+    /**
      * Show email verification form
      */
     public function showEmailVerification()

@@ -312,6 +312,7 @@ async function loadUsers(page = 1) {
         const data = await response.json();
         
         if (data.success && data.data.users.length > 0) {
+            loadedUsers = new Map(data.data.users.map(user => [user.id, user]));
             tableBody.innerHTML = data.data.users.map(user => `
                 <tr>
                     <td>${user.username}</td>
@@ -346,7 +347,7 @@ async function loadUsers(page = 1) {
                     </td>
                     <td>${new Date(user.created_at).toLocaleDateString()}</td>
                     <td>
-                        <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                        <div style="display: flex; gap: 6px; align-items: center; flex-wrap: nowrap;">
                             ${!user.license_key ? `
                                 <span class="material-symbols-outlined" onclick="generateLicenseKey(${user.id})" 
                                       style="font-size: 18px; color: #28a745; cursor: pointer; padding: 2px; border-radius: 3px; transition: background 0.2s;"
@@ -389,6 +390,22 @@ async function loadUsers(page = 1) {
                                     play_circle
                                 </span>
                             ` : ''}
+                            
+                            ${user.email ? `
+                                <span class="material-symbols-outlined" onclick="sendPasswordReset(${user.id})" 
+                                      style="font-size: 18px; color: #3498db; cursor: pointer; padding: 2px; border-radius: 3px; transition: background 0.2s;"
+                                      onmouseover="this.style.background='rgba(52,152,219,0.1)'" onmouseout="this.style.background='transparent'"
+                                      title="Email a password reset link">
+                                    lock_reset
+                                </span>
+                            ` : ''}
+
+                            <span class="material-symbols-outlined" onclick="openSetPasswordDialog(${user.id})" 
+                                  style="font-size: 18px; color: #8e44ad; cursor: pointer; padding: 2px; border-radius: 3px; transition: background 0.2s;"
+                                  onmouseover="this.style.background='rgba(142,68,173,0.1)'" onmouseout="this.style.background='transparent'"
+                                  title="Change password manually">
+                                    password
+                            </span>
                             
                             ${user.id !== 1 ? `
                                 <span class="material-symbols-outlined" onclick="deleteUser(${user.id})" 
@@ -612,6 +629,124 @@ async function unsuspendUser(userId) {
     }
 }
 
+// Users shown in the table, by id (used by the password actions)
+let loadedUsers = new Map();
+
+async function sendPasswordReset(userId) {
+    const user = loadedUsers.get(userId);
+    if (!user) return;
+    if (!confirm(`Email a password reset link to ${user.email}?\n\nThe link expires in 60 minutes. The current password keeps working until a new one is chosen.`)) return;
+
+    try {
+        const response = await fetch(`/api/admin/users/${userId}/send-password-reset`, {
+            method: 'POST',
+            headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken }
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (response.ok && data.success) {
+            showAlert(data.message, 'success');
+        } else if (response.status === 429) {
+            showAlert('Too many reset emails. Wait a minute and try again.', 'error');
+        } else {
+            showAlert(data.message || 'Failed to send the reset email', 'error');
+        }
+    } catch (error) {
+        console.error('Failed to send password reset:', error);
+        showAlert('Failed to send the reset email', 'error');
+    }
+}
+
+function setPasswordDialog() {
+    let dialog = document.getElementById('set-password-dialog');
+    if (dialog) return dialog;
+
+    dialog = document.createElement('dialog');
+    dialog.id = 'set-password-dialog';
+    dialog.className = 'set-password-dialog';
+    dialog.innerHTML = `
+        <form method="dialog" id="set-password-form">
+            <h3>Change password</h3>
+            <p class="set-password-for"></p>
+            <label for="set-password-new">New password</label>
+            <div class="set-password-input">
+                <input type="password" id="set-password-new" minlength="8" maxlength="100" autocomplete="new-password" required>
+                <button type="button" class="set-password-show" title="Show password">
+                    <span class="material-symbols-outlined">visibility</span>
+                </button>
+            </div>
+            <label for="set-password-confirm">Confirm new password</label>
+            <input type="password" id="set-password-confirm" minlength="8" maxlength="100" autocomplete="new-password" required>
+            <p class="set-password-hint">At least 8 characters. The user is signed out of the website and the parent app. Their children's phones keep working.</p>
+            <p class="set-password-error" hidden></p>
+            <div class="set-password-actions">
+                <button type="button" class="admin-btn" id="set-password-cancel">Cancel</button>
+                <button type="submit" class="admin-btn admin-btn-primary" id="set-password-save">Save password</button>
+            </div>
+        </form>`;
+    document.body.appendChild(dialog);
+
+    const newInput = dialog.querySelector('#set-password-new');
+    const confirmInput = dialog.querySelector('#set-password-confirm');
+    const error = dialog.querySelector('.set-password-error');
+    const showError = (message) => { error.textContent = message; error.hidden = !message; };
+
+    dialog.querySelector('.set-password-show').addEventListener('click', (event) => {
+        const show = newInput.type === 'password';
+        newInput.type = confirmInput.type = show ? 'text' : 'password';
+        event.currentTarget.querySelector('span').textContent = show ? 'visibility_off' : 'visibility';
+    });
+    dialog.querySelector('#set-password-cancel').addEventListener('click', () => dialog.close());
+
+    dialog.querySelector('#set-password-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        showError('');
+        if (newInput.value !== confirmInput.value) {
+            showError('The two passwords do not match.');
+            return;
+        }
+
+        const save = dialog.querySelector('#set-password-save');
+        save.disabled = true;
+        try {
+            const response = await fetch(`/api/admin/users/${dialog.dataset.userId}/password`, {
+                method: 'PUT',
+                headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+                body: JSON.stringify({ password: newInput.value, password_confirmation: confirmInput.value })
+            });
+            const data = await response.json().catch(() => ({}));
+
+            if (response.ok && data.success) {
+                dialog.close();
+                showAlert(data.message, 'success');
+            } else {
+                const firstError = data.errors ? Object.values(data.errors)[0][0] : null;
+                showError(firstError || data.message || 'Failed to change the password.');
+            }
+        } catch (err) {
+            console.error('Failed to change password:', err);
+            showError('Failed to change the password.');
+        } finally {
+            save.disabled = false;
+        }
+    });
+
+    return dialog;
+}
+
+function openSetPasswordDialog(userId) {
+    const user = loadedUsers.get(userId);
+    if (!user) return;
+
+    const dialog = setPasswordDialog();
+    dialog.dataset.userId = userId;
+    dialog.querySelector('.set-password-for').textContent = `For ${user.username}${user.email ? ` (${user.email})` : ''}`;
+    dialog.querySelector('#set-password-form').reset();
+    dialog.querySelector('.set-password-error').hidden = true;
+    dialog.showModal();
+    dialog.querySelector('#set-password-new').focus();
+}
+
 async function deleteUser(userId) {
     if (!confirm('Are you sure you want to delete this user? This action cannot be undone.')) return;
     
@@ -703,5 +838,7 @@ window.unapproveUser = unapproveUser;
 window.suspendUser = suspendUser;
 window.unsuspendUser = unsuspendUser;
 window.deleteUser = deleteUser;
+window.sendPasswordReset = sendPasswordReset;
+window.openSetPasswordDialog = openSetPasswordDialog;
 
 }); // End DOMContentLoaded
